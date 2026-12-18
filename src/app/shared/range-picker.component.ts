@@ -17,6 +17,19 @@ const OPTIONS: { value: StatsRange; short: string }[] = [
   { value: 'all', short: 'All time' },
 ];
 
+/** The range last saved under `key` in this browser, or the last 7 days. */
+export function loadRange(key: string): StatsRange {
+  try {
+    const v = localStorage.getItem(key);
+    if (v && v in RANGE_LABELS) return v as StatsRange;
+  } catch { /* storage unavailable */ }
+  return '7d';
+}
+
+export function saveRange(key: string, range: StatsRange) {
+  try { localStorage.setItem(key, range); } catch { /* storage unavailable */ }
+}
+
 /** Segmented control for the analytics time range. */
 @Component({
   selector: 'app-range-picker',

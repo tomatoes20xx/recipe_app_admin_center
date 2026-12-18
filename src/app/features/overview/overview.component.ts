@@ -6,7 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { AnalyticsStats, ModCounts, ModItem, StatsRange } from '../../core/models';
 import { eventColor, eventLabel, fmtNum } from '../../core/events';
 import { ActivityChartComponent } from '../../shared/activity-chart.component';
-import { RangePickerComponent, RANGE_LABELS } from '../../shared/range-picker.component';
+import { RangePickerComponent, RANGE_LABELS, loadRange, saveRange } from '../../shared/range-picker.component';
 import { modItemTitle } from '../moderation/moderation-text';
 
 const RANGE_STORAGE_KEY = 'admin_overview_range';
@@ -21,14 +21,6 @@ const CHART_SUBTITLES: Record<StatsRange, string> = {
 
 // Signup steps have their own funnel card, so they're left out of "Events by type".
 const FUNNEL_EVENTS = ['signup_complete', 'email_verify_complete', 'onboarding_complete'];
-
-function loadRange(): StatsRange {
-  try {
-    const v = localStorage.getItem(RANGE_STORAGE_KEY);
-    if (v && v in RANGE_LABELS) return v as StatsRange;
-  } catch { /* storage unavailable */ }
-  return '7d';
-}
 
 @Component({
   selector: 'app-overview',
@@ -316,7 +308,7 @@ export class OverviewComponent implements OnInit {
   itemTitle = modItemTitle;
   today = new Date();
 
-  range = signal<StatsRange>(loadRange());
+  range = signal<StatsRange>(loadRange(RANGE_STORAGE_KEY));
   rangeLabel = computed(() => RANGE_LABELS[this.range()]);
   chartSubtitle = computed(() => CHART_SUBTITLES[this.range()]);
 
@@ -340,7 +332,7 @@ export class OverviewComponent implements OnInit {
 
   setRange(range: StatsRange) {
     this.range.set(range);
-    try { localStorage.setItem(RANGE_STORAGE_KEY, range); } catch { /* storage unavailable */ }
+    saveRange(RANGE_STORAGE_KEY, range);
     this.loadStats();
   }
 

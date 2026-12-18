@@ -7,10 +7,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { ApiService } from '../../core/api.service';
-import { AnalyticsStats, AnalyticsEvent, AnalyticsFunnel } from '../../core/models';
+import { AnalyticsStats, AnalyticsEvent, AnalyticsFunnel, StatsRange } from '../../core/models';
 import { eventColor, eventLabel, fmtNum } from '../../core/events';
 import { ActivityChartComponent } from '../../shared/activity-chart.component';
+import { RangePickerComponent, loadRange, saveRange } from '../../shared/range-picker.component';
 import { CohortGridComponent } from './cohort-grid.component';
+
+const EVENTS_RANGE_STORAGE_KEY = 'admin_events_range';
 
 type ActiveTab = 'overview' | 'events' | 'retention';
 
@@ -28,6 +31,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
     MatButtonModule,
     ActivityChartComponent,
     CohortGridComponent,
+    RangePickerComponent,
   ],
   template: `
     <div class="adm-page">
@@ -38,8 +42,12 @@ type ActiveTab = 'overview' | 'events' | 'retention';
           <h2 class="adm-page-title">Analytics</h2>
           <div class="adm-page-sub">Engagement and growth across the Yummy app.</div>
         </div>
-        <div class="adm-hstack">
-          <button class="adm-btn outline">Last 30 days</button>
+        <div class="adm-hstack" style="flex-wrap:wrap;">
+          @if (activeTab() === 'events') {
+            <app-range-picker [value]="eventsRange()" (valueChange)="setEventsRange($event)" />
+          } @else {
+            <button class="adm-btn outline">Last 30 days</button>
+          }
           <button class="adm-btn outline">Export</button>
         </div>
       </div>
@@ -370,7 +378,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
                 </thead>
                 <tbody>
                   @if (events().length === 0) {
-                    <tr><td colspan="5" class="adm-empty">No events found.</td></tr>
+                    <tr><td colspan="5" class="adm-empty">{{ eventsRange() === 'all' ? 'No events found.' : 'No events in this period' }}</td></tr>
                   }
                   @for (e of events(); track e.id) {
                     <tr>
@@ -462,6 +470,8 @@ export class AnalyticsComponent implements OnInit {
   events = signal<AnalyticsEvent[]>([]);
   nextCursor = signal<string | null>(null);
   eventsLoading = signal(false);
+  eventsRange = signal<StatsRange>(loadRange(EVENTS_RANGE_STORAGE_KEY));
+  private eventsRequest = 0;
 
   funnel = signal<AnalyticsFunnel | null>(null);
   funnelLoading = signal(false);
@@ -542,20 +552,26 @@ export class AnalyticsComponent implements OnInit {
   }
 
   loadEvents(append = false) {
+    const request = ++this.eventsRequest;
     this.eventsLoading.set(true);
     if (!append) { this.events.set([]); this.nextCursor.set(null); }
     this.api.getAnalyticsEvents({
+      range: this.eventsRange(),
       cursor: append ? (this.nextCursor() ?? undefined) : undefined,
       event_type: this.activeType() !== 'all' ? this.activeType() : undefined,
       recipe_id: this.recipeIdValue || undefined,
       user_id: this.userIdValue || undefined,
     }).subscribe({
       next: (res) => {
+        if (request !== this.eventsRequest) return;
         this.events.update(prev => [...prev, ...res.items]);
         this.nextCursor.set(res.next_cursor);
         this.eventsLoading.set(false);
       },
-      error: () => this.eventsLoading.set(false),
+      error: () => {
+        if (request !== this.eventsRequest) return;
+        this.eventsLoading.set(false);
+      },
     });
   }
 
@@ -565,6 +581,12 @@ export class AnalyticsComponent implements OnInit {
       next: (res) => { this.funnel.set(res); this.funnelLoading.set(false); },
       error: () => this.funnelLoading.set(false),
     });
+  }
+
+  setEventsRange(range: StatsRange) {
+    this.eventsRange.set(range);
+    saveRange(EVENTS_RANGE_STORAGE_KEY, range);
+    this.loadEvents();
   }
 
   onTypeChange(value: string) { this.activeType.set(value); this.loadEvents(); }
