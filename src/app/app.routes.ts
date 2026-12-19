@@ -56,6 +56,12 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/moderation/moderation.component').then((m) => m.ModerationComponent),
           },
+          {
+            path: 'calorie-gaps',
+            title: 'Calorie gaps · Yummy Admin',
+            loadComponent: () =>
+              import('./features/calorie-gaps/calorie-gaps.component').then((m) => m.CalorieGapsComponent),
+          },
           // Reports and Content were merged into Moderation.
           { path: 'reports', redirectTo: 'moderation', pathMatch: 'full' },
           { path: 'content', redirectTo: 'moderation', pathMatch: 'full' },

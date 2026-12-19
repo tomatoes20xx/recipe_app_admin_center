@@ -1,7 +1,17 @@
-import { Component, signal } from '@angular/core';
+import { Component, OnInit, Signal, inject, signal } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../core/auth.service';
+import { CalorieGapsService } from '../core/calorie-gaps.service';
+
+interface NavItem {
+  id: string;
+  label: string;
+  icon: string;
+  path: string;
+  /** Things waiting on the page. The badge is hidden at 0. */
+  count?: Signal<number>;
+}
 
 @Component({
   selector: 'app-shell',
@@ -37,6 +47,7 @@ import { AuthService } from '../core/auth.service';
                (click)="closeSidebar()">
               <mat-icon class="nav-icon">{{ item.icon }}</mat-icon>
               <span>{{ item.label }}</span>
+              @if (item.count?.(); as count) { <span class="nav-count">{{ count }}</span> }
             </a>
           }
           <div class="nav-label">Account</div>
@@ -87,6 +98,7 @@ import { AuthService } from '../core/auth.service';
              (click)="closeSidebar()">
             <mat-icon>{{ item.icon }}</mat-icon>
             <span>{{ item.label }}</span>
+            @if (item.count?.(); as count) { <span class="nav-count">{{ count }}</span> }
           </a>
         }
       </nav>
@@ -208,6 +220,7 @@ import { AuthService } from '../core/auth.service';
       background: none;
       text-align: left;
       width: 100%;
+      box-sizing: border-box;
       text-decoration: none;
       font-family: var(--font-admin);
       transition: background 0.12s;
@@ -225,6 +238,21 @@ import { AuthService } from '../core/auth.service';
       color: var(--ink-500);
       flex-shrink: 0;
     }
+
+    .nav-count {
+      min-width: 18px;
+      padding: 0 5px;
+      border-radius: 99px;
+      box-sizing: border-box;
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 18px;
+      text-align: center;
+      font-feature-settings: 'tnum';
+    }
+    .nav-item .nav-count { margin-left: auto; }
 
     /* Footer */
     .sidebar-footer {
@@ -388,6 +416,7 @@ import { AuthService } from '../core/auth.service';
     }
 
     .bnav-item {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -406,16 +435,28 @@ import { AuthService } from '../core/auth.service';
       height: 22px !important;
     }
     .bnav-item.active { color: var(--yummy-green-600); }
+    .bnav-item .nav-count { position: absolute; top: 5px; left: calc(50% + 5px); }
   `],
 })
-export class ShellComponent {
+export class ShellComponent implements OnInit {
+  private calorieGaps = inject(CalorieGapsService);
+
   constructor(public auth: AuthService) {}
+
+  ngOnInit() { this.calorieGaps.load(); }
 
   sidebarOpen = signal(false);
 
-  navItems = [
+  navItems: NavItem[] = [
     { id: 'overview',   label: 'Overview',   icon: 'dashboard', path: '/admin/overview' },
     { id: 'moderation', label: 'Moderation', icon: 'flag',      path: '/admin/moderation' },
+    {
+      id: 'calorie-gaps',
+      label: 'Calorie gaps',
+      icon: 'local_fire_department',
+      path: '/admin/calorie-gaps',
+      count: this.calorieGaps.toAdd,
+    },
     { id: 'users',      label: 'Users',      icon: 'people',    path: '/admin/users' },
     { id: 'analytics',  label: 'Analytics',  icon: 'insights',  path: '/admin/analytics' },
   ];

@@ -6,6 +6,7 @@ import {
   AnalyticsFunnel,
   AnalyticsStats,
   BanRequest,
+  CalorieGaps,
   CohortsResponse,
   ModAction,
   ModActionResponse,
@@ -35,6 +36,12 @@ export class ApiService {
 
   moderate(type: ModTarget, id: string, action: ModAction, ban?: BanRequest) {
     return this.http.post<ModActionResponse>(`${this.base}/moderation/${type}/${id}`, { action, ban });
+  }
+
+  // ── Calorie gaps ───────────────────────────────────────────────────────────
+
+  getCalorieGaps() {
+    return this.http.get<CalorieGaps>(`${this.base}/nutrition/gaps`);
   }
 
   // ── Users ──────────────────────────────────────────────────────────────────

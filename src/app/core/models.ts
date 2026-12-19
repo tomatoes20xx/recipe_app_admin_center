@@ -91,6 +91,33 @@ export interface ModActionResponse {
   counts: ModCounts;
 }
 
+// ── Calorie gaps ─────────────────────────────────────────────────────────────
+/** One recipe row that gets no calories. */
+export interface CalorieGapUse {
+  reason: 'unknown_name' | 'unknown_unit' | 'missing_unit' | 'unit_mismatch';
+  recipe_id: string;
+  recipe_title: string;
+  author_username: string | null;
+  /** As typed in the recipe. */
+  ingredient: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface CalorieGapGroup {
+  label: string;
+  uses: CalorieGapUse[];
+}
+
+export interface CalorieGaps {
+  /** Ingredient rows in all live recipes. */
+  checked_rows: number;
+  unknown_names: CalorieGapGroup[];
+  unknown_units: CalorieGapGroup[];
+  /** The food is known, but the recipe gives no unit or one that can't be weighed. */
+  recipe_mistakes: CalorieGapUse[];
+}
+
 // ── Analytics ────────────────────────────────────────────────────────────────
 export type StatsRange = 'today' | '7d' | '30d' | '90d' | 'all';
 export type StatsBucket = 'hour' | 'day' | 'week' | 'month';
