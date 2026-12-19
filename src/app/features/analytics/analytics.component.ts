@@ -48,8 +48,6 @@ type ActiveTab = 'overview' | 'events' | 'retention';
             <app-range-picker [value]="eventsRange()" (valueChange)="setEventsRange($event)" />
           } @else if (activeTab() === 'overview') {
             <app-range-picker [value]="statsRange()" (valueChange)="setStatsRange($event)" />
-          } @else {
-            <button class="adm-btn outline">Last 30 days</button>
           }
           <button class="adm-btn outline">Export</button>
         </div>

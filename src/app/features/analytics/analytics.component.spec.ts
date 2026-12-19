@@ -186,9 +186,18 @@ describe('Analytics overview timeframe', () => {
     expect(chips()).toEqual(everyType);
   });
 
-  it('shows no picker on the Retention tab', () => {
+  it('leaves the timeframe on the Retention tab to the cohort section', () => {
     render();
+    const headButtons = () => [...el.querySelectorAll('.adm-page-head button')].map(text);
+
     openTab('Retention');
     expect(el.querySelector('app-range-picker')).toBeNull();
+    expect(headButtons()).toEqual(['Export']);
+    expect(el.querySelector('app-cohort-grid select[aria-label="Time frame"]')).not.toBeNull();
+
+    for (const tab of ['Overview', 'Events log']) {
+      openTab(tab);
+      expect(headButtons()).toEqual(['Today', '7 days', '30 days', '90 days', 'All time', 'Export']);
+    }
   });
 });
