@@ -11,10 +11,10 @@ export class CalorieGapsService {
   readonly loading = signal(false);
   readonly failed = signal(false);
 
-  /** Names and units to add to our calorie list. Recipe mistakes don't count. */
+  /** Names and units to add to our calorie list, and guesses to confirm. Recipe mistakes don't count. */
   readonly toAdd = computed(() => {
     const gaps = this.gaps();
-    return gaps ? gaps.unknown_names.length + gaps.unknown_units.length : 0;
+    return gaps ? gaps.unknown_names.length + gaps.unknown_units.length + (gaps.guessed_names?.length ?? 0) : 0;
   });
 
   /** Refreshes the list. The menu and the page both call this, so a running request is reused. */

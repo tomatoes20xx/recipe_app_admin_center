@@ -92,9 +92,9 @@ export interface ModActionResponse {
 }
 
 // ── Calorie gaps ─────────────────────────────────────────────────────────────
-/** One recipe row that gets no calories. */
+/** One recipe row that gets no calories, or whose name we guessed from a typo. */
 export interface CalorieGapUse {
-  reason: 'unknown_name' | 'unknown_unit' | 'missing_unit' | 'unit_mismatch';
+  reason: 'unknown_name' | 'unknown_unit' | 'missing_unit' | 'unit_mismatch' | 'guessed_name';
   recipe_id: string;
   recipe_title: string;
   author_username: string | null;
@@ -104,8 +104,16 @@ export interface CalorieGapUse {
   unit: string;
 }
 
+/** A misspelled name and what we took it for: a spelling we know, and its food in our list. */
+export interface CalorieGapGuess {
+  name: string;
+  food: string;
+}
+
 export interface CalorieGapGroup {
   label: string;
+  /** Guessed names only. */
+  guess?: CalorieGapGuess;
   uses: CalorieGapUse[];
 }
 
@@ -114,6 +122,8 @@ export interface CalorieGaps {
   checked_rows: number;
   unknown_names: CalorieGapGroup[];
   unknown_units: CalorieGapGroup[];
+  /** Names one letter off a known one: they get the calories of the food we guessed. Missing from older backends. */
+  guessed_names?: CalorieGapGroup[];
   /** The food is known, but the recipe gives no unit or one that can't be weighed. */
   recipe_mistakes: CalorieGapUse[];
 }

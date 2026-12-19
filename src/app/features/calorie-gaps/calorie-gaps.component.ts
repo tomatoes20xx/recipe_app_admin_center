@@ -16,7 +16,8 @@ import { GapUsesComponent } from './gap-uses.component';
         <div>
           <h2 class="adm-page-title">Calorie gaps</h2>
           <div class="adm-page-sub">
-            Recipe ingredients that get no calories because our list doesn't know the name or the unit.
+            Recipe ingredients that get no calories because our list doesn't know the name or the unit,
+            and misspelled names whose food we guessed.
           </div>
         </div>
       </div>
@@ -29,7 +30,7 @@ import { GapUsesComponent } from './gap-uses.component';
           </div>
         }
 
-        <!-- ── To add to our list ── -->
+        <!-- ── To confirm, or to add to our list ── -->
         @for (section of sections(); track section.title) {
           <div class="adm-card section">
             <div class="adm-card-head">
@@ -38,10 +39,17 @@ import { GapUsesComponent } from './gap-uses.component';
                 <div class="adm-card-sub">{{ section.hint }}</div>
               </div>
             </div>
-            @for (group of section.groups; track group.label) {
+            @for (group of section.groups; track $index) {
               <div class="group">
                 <div class="group-head">
                   <span class="group-label">{{ group.label }}</span>
+                  @if (group.guess; as guess) {
+                    <span class="guess">
+                      <mat-icon>arrow_forward</mat-icon>
+                      <span class="guess-name">{{ guess.name }}</span>
+                      <span class="guess-food">{{ guess.food }}</span>
+                    </span>
+                  }
                   <span class="adm-badge neutral">
                     {{ group.uses.length }} {{ group.uses.length === 1 ? 'recipe row' : 'recipe rows' }}
                   </span>
@@ -53,9 +61,9 @@ import { GapUsesComponent } from './gap-uses.component';
         } @empty {
           <div class="adm-card section all-good">
             <div class="adm-stat-icon success"><mat-icon>check</mat-icon></div>
-            <div class="adm-card-title">Nothing to add</div>
+            <div class="adm-card-title">Nothing to add or confirm</div>
             <div class="adm-card-sub">
-              No recipe is missing calories because of an unknown name or unit.
+              No recipe is missing calories because of an unknown name or unit, and no name was guessed.
               {{ gaps.checked_rows | number }} ingredients checked.
             </div>
           </div>
@@ -95,6 +103,10 @@ import { GapUsesComponent } from './gap-uses.component';
     .group:last-child { border-bottom: none; }
     .group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
     .group-label { font-size: 15px; font-weight: 700; color: var(--ink-900); overflow-wrap: anywhere; }
+    .guess { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 14px; color: var(--ink-700); }
+    .guess mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--ink-400); }
+    .guess-name { font-weight: 600; overflow-wrap: anywhere; }
+    .guess-food { font-size: 12.5px; color: var(--ink-400); }
 
     .all-good {
       display: flex; flex-direction: column; align-items: center; gap: 4px;
@@ -118,11 +130,18 @@ export class CalorieGapsComponent implements OnInit {
   readonly store = inject(CalorieGapsService);
   readonly showMistakes = signal(false);
 
-  /** What can be added to our list. Empty sections are left out. */
+  /** Guesses to confirm, and what can be added to our list. Empty sections are left out. */
   readonly sections = computed(() => {
     const gaps = this.store.gaps();
     if (!gaps) return [];
     return [
+      {
+        title: 'Guessed names',
+        hint: 'One letter off a name we know, so they get the calories of the food after the arrow. '
+          + 'To confirm, the spelling is added to our list in code, and then it leaves this list. '
+          + 'If the food is wrong, the spelling is added with the right one.',
+        groups: gaps.guessed_names ?? [],
+      },
       { title: 'Unknown names', hint: 'We have no food for these.', groups: gaps.unknown_names },
       { title: 'Unknown units', hint: 'We know the food, but not this unit.', groups: gaps.unknown_units },
     ].filter((section) => section.groups.length > 0);

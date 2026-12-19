@@ -21,8 +21,21 @@ const threeToAdd: CalorieGaps = {
   ],
   unknown_units: [{ label: 'ტომარა', uses: [use('პური', 'ფქვილი', 'ტომარა', 'unknown_unit')] }],
 };
+const twoGuesses: CalorieGaps = {
+  ...nothingToAdd,
+  guessed_names: [
+    {
+      label: 'კარტოფლი',
+      guess: { name: 'კარტოფილი', food: 'potato' },
+      uses: [use('ჩიფსები', 'კარტოფლი', 'კგ', 'guessed_name'), use('პიურე', '0.500 კგ დაჭრილი კარტოფლი', 'კგ', 'guessed_name')],
+    },
+    { label: 'მაიომეზი', guess: { name: 'მაიონეზი', food: 'mayonnaise' }, uses: [use('სალათი', 'მაიომეზი', 'ს/კ', 'guessed_name')] },
+  ],
+};
+const guessesAndGaps: CalorieGaps = { ...threeToAdd, guessed_names: twoGuesses.guessed_names };
 
 function render(component: typeof CalorieGapsComponent | typeof ShellComponent, gaps: CalorieGaps): HTMLElement {
+  TestBed.resetTestingModule(); // some tests render twice
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -47,9 +60,22 @@ describe('Calorie gaps', () => {
     expect(el.textContent).not.toContain('ბაქლავა');
   });
 
+  it('lists guessed names first, with what each was taken for and how to confirm it', () => {
+    const el = render(CalorieGapsComponent, guessesAndGaps);
+    expect([...el.querySelectorAll('.adm-card-title')].map((t) => t.textContent?.trim())).toEqual([
+      'Guessed names 2', 'Unknown names 2', 'Unknown units 1',
+    ]);
+    const first = el.querySelector('.group')!;
+    expect(first.querySelector('.group-label')?.textContent).toBe('კარტოფლი');
+    expect(first.querySelector('.guess-name')?.textContent).toBe('კარტოფილი');
+    expect(first.querySelector('.guess-food')?.textContent).toBe('potato');
+    expect(first.textContent).toContain('0.500 კგ დაჭრილი კარტოფლი');
+    expect(el.textContent).toContain('the spelling is added to our list in code, and then it leaves this list');
+  });
+
   it('says there is nothing to add when only recipe mistakes are left', () => {
     const el = render(CalorieGapsComponent, nothingToAdd);
-    expect(el.textContent).toContain('Nothing to add');
+    expect(el.textContent).toContain('Nothing to add or confirm');
     expect(el.textContent).toContain('1,798');
     expect(el.querySelector('.group')).toBeNull();
   });
@@ -58,7 +84,21 @@ describe('Calorie gaps', () => {
     expect(badges(render(ShellComponent, threeToAdd))).toEqual(['3', '3']);
   });
 
+  it('counts guesses in the menu, since each needs a look', () => {
+    expect(badges(render(ShellComponent, twoGuesses))).toEqual(['2', '2']);
+    expect(badges(render(ShellComponent, guessesAndGaps))).toEqual(['5', '5']);
+  });
+
   it('shows no count when there is nothing to add', () => {
     expect(badges(render(ShellComponent, nothingToAdd))).toEqual([]);
+  });
+
+  it('works with a backend that sends no guesses yet', () => {
+    const { guessed_names, ...older } = guessesAndGaps;
+    expect(guessed_names?.length).toBe(2);
+    expect(badges(render(ShellComponent, older))).toEqual(['3', '3']);
+    const el = render(CalorieGapsComponent, older);
+    expect(el.textContent).not.toContain('Guessed names');
+    expect(el.querySelectorAll('.group').length).toBe(3);
   });
 });
