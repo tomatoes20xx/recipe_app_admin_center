@@ -9,6 +9,15 @@ export const RANGE_LABELS: Record<StatsRange, string> = {
   all: 'All time',
 };
 
+/** What one column of the activity chart covers in each range. */
+export const CHART_SUBTITLES: Record<StatsRange, string> = {
+  today: 'Events per hour, today',
+  '7d': 'Events per day, last 7 days',
+  '30d': 'Events per day, last 30 days',
+  '90d': 'Events per week, last 90 days',
+  all: 'Events per month, all time',
+};
+
 const OPTIONS: { value: StatsRange; short: string }[] = [
   { value: 'today', short: 'Today' },
   { value: '7d', short: '7 days' },

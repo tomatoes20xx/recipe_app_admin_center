@@ -10,9 +10,10 @@ import { ApiService } from '../../core/api.service';
 import { AnalyticsStats, AnalyticsEvent, AnalyticsFunnel, StatsRange } from '../../core/models';
 import { eventColor, eventLabel, fmtNum } from '../../core/events';
 import { ActivityChartComponent } from '../../shared/activity-chart.component';
-import { RangePickerComponent, loadRange, saveRange } from '../../shared/range-picker.component';
+import { CHART_SUBTITLES, RangePickerComponent, RANGE_LABELS, loadRange, saveRange } from '../../shared/range-picker.component';
 import { CohortGridComponent } from './cohort-grid.component';
 
+const STATS_RANGE_STORAGE_KEY = 'admin_analytics_overview_range';
 const EVENTS_RANGE_STORAGE_KEY = 'admin_events_range';
 
 type ActiveTab = 'overview' | 'events' | 'retention';
@@ -45,6 +46,8 @@ type ActiveTab = 'overview' | 'events' | 'retention';
         <div class="adm-hstack" style="flex-wrap:wrap;">
           @if (activeTab() === 'events') {
             <app-range-picker [value]="eventsRange()" (valueChange)="setEventsRange($event)" />
+          } @else if (activeTab() === 'overview') {
+            <app-range-picker [value]="statsRange()" (valueChange)="setStatsRange($event)" />
           } @else {
             <button class="adm-btn outline">Last 30 days</button>
           }
@@ -62,7 +65,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
       <!-- ════════════════════ OVERVIEW TAB ════════════════════ -->
       @if (activeTab() === 'overview') {
 
-        @if (statsLoading()) {
+        @if (statsLoading() && !stats()) {
           <div class="adm-loading" style="height:200px;"><mat-spinner diameter="48" /></div>
 
         } @else if (statsError()) {
@@ -72,6 +75,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
           </div>
 
         } @else if (stats()) {
+          <div [class.reloading]="statsLoading()">
 
           <!-- Stat cards -->
           <div class="adm-stats-grid">
@@ -79,29 +83,29 @@ type ActiveTab = 'overview' | 'events' | 'retention';
               <div class="adm-stat-row">
                 <div class="adm-stat-label"><div class="adm-stat-icon info">👁</div> Total events</div>
               </div>
-              <div class="adm-stat-value">{{ fmtNum(stats()!.overall.total_events) }}</div>
-              <div class="adm-stat-foot">All time</div>
+              <div class="adm-stat-value">{{ fmtNum(stats()!.period.events) }}</div>
+              <div class="adm-stat-foot">{{ statFoot(stats()!.overall.total_events) }}</div>
             </div>
             <div class="adm-stat-card">
               <div class="adm-stat-row">
-                <div class="adm-stat-label"><div class="adm-stat-icon violet">👥</div> Unique users</div>
+                <div class="adm-stat-label"><div class="adm-stat-icon violet">👥</div> Active users</div>
               </div>
-              <div class="adm-stat-value">{{ fmtNum(stats()!.overall.unique_users) }}</div>
-              <div class="adm-stat-foot">Active accounts</div>
+              <div class="adm-stat-value">{{ fmtNum(stats()!.period.active_users) }}</div>
+              <div class="adm-stat-foot">{{ statFoot(stats()!.overall.unique_users) }}</div>
             </div>
             <div class="adm-stat-card">
               <div class="adm-stat-row">
-                <div class="adm-stat-label"><div class="adm-stat-icon green">🍴</div> Unique recipes</div>
+                <div class="adm-stat-label"><div class="adm-stat-icon green">🍴</div> Recipes engaged</div>
               </div>
-              <div class="adm-stat-value">{{ fmtNum(stats()!.overall.unique_recipes) }}</div>
-              <div class="adm-stat-foot">Published</div>
+              <div class="adm-stat-value">{{ fmtNum(stats()!.period.recipes) }}</div>
+              <div class="adm-stat-foot">{{ statFoot(stats()!.overall.unique_recipes) }}</div>
             </div>
             <div class="adm-stat-card">
               <div class="adm-stat-row">
                 <div class="adm-stat-label"><div class="adm-stat-icon warn">📈</div> Events · 24h</div>
               </div>
               <div class="adm-stat-value">{{ fmtNum(stats()!.overall.events_last_24h) }}</div>
-              <div class="adm-stat-foot">{{ fmtNum(stats()!.overall.events_last_7d) }} this week</div>
+              <div class="adm-stat-foot">{{ fmtNum(stats()!.overall.events_last_7d) }} in the last 7 days</div>
             </div>
           </div>
 
@@ -110,8 +114,8 @@ type ActiveTab = 'overview' | 'events' | 'retention';
             <div class="adm-card" style="flex:2; min-width:0;">
               <div class="adm-card-head">
                 <div>
-                  <div class="adm-card-title">Activity — last 30 days</div>
-                  <div class="adm-card-sub">Events per day by type · hover a column for details</div>
+                  <div class="adm-card-title">Activity</div>
+                  <div class="adm-card-sub">{{ chartSubtitle() }} · hover a column for details</div>
                 </div>
               </div>
               <div class="adm-card-pad">
@@ -119,49 +123,44 @@ type ActiveTab = 'overview' | 'events' | 'retention';
               </div>
             </div>
 
-            @if (signupFunnel().signup) {
-              <div class="adm-card" style="flex:1;">
-                <div class="adm-card-head">
-                  <div class="adm-card-title">Signup funnel</div>
-                </div>
-                <div class="adm-card-pad">
+            <div class="adm-card" style="flex:1;">
+              <div class="adm-card-head">
+                <div class="adm-card-title">Signup funnel</div>
+                <span class="adm-badge neutral">{{ rangeLabel() }}</span>
+              </div>
+              <div class="adm-card-pad">
+                @if (signupFunnel(); as funnel) {
                   <div class="funnel-rows">
                     <div class="funnel-row">
                       <div style="display:flex; justify-content:space-between;">
                         <span class="funnel-lbl">Signed up</span>
-                        <span class="funnel-val">{{ signupFunnel().signup!.total | number }}</span>
+                        <span class="funnel-val">{{ funnel.signups | number }}</span>
                       </div>
                       <div class="funnel-bar-wrap">
                         <div class="funnel-bar" style="width:100%; background:var(--ink-900);"></div>
                       </div>
-                      <div style="font-size:11px; color:var(--ink-400); margin-top:2px;">{{ signupFunnel().signup!.last_24h }} today · {{ signupFunnel().signup!.last_7d }} this week</div>
                     </div>
-                    @if (signupFunnel().verifyRate !== null) {
+                    @for (step of funnel.steps; track step.label) {
                       <div class="funnel-row">
                         <div style="display:flex; justify-content:space-between;">
-                          <span class="funnel-lbl">Email verified</span>
-                          <span class="funnel-val">{{ signupFunnel().verifyRate! | number:'1.0-0' }}%</span>
+                          <span class="funnel-lbl">{{ step.label }}</span>
+                          <span class="funnel-val">
+                            {{ step.count | number }}
+                            <span class="funnel-pct">{{ step.pct | number:'1.0-0' }}%</span>
+                          </span>
                         </div>
                         <div class="funnel-bar-wrap">
-                          <div class="funnel-bar" [style.width.%]="signupFunnel().verifyRate!"></div>
+                          <div class="funnel-bar" [style.width.%]="step.pct > 100 ? 100 : step.pct"></div>
                         </div>
                       </div>
                     }
-                    @if (signupFunnel().onboardingRate !== null) {
-                      <div class="funnel-row">
-                        <div style="display:flex; justify-content:space-between;">
-                          <span class="funnel-lbl">Onboarded</span>
-                          <span class="funnel-val">{{ signupFunnel().onboardingRate! | number:'1.0-0' }}%</span>
-                        </div>
-                        <div class="funnel-bar-wrap">
-                          <div class="funnel-bar" [style.width.%]="signupFunnel().onboardingRate!"></div>
-                        </div>
-                      </div>
-                    }
+                    <div class="funnel-note">Each step counts everyone who did it in this period, and onboarding includes guests, so a step can pass 100%.</div>
                   </div>
-                </div>
+                } @else {
+                  <div class="adm-empty">No signups in this period</div>
+                }
               </div>
-            }
+            </div>
           </div>
 
           <!-- Top recipes + Events by type -->
@@ -169,6 +168,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
             <div class="adm-card" style="flex:1.4;">
               <div class="adm-card-head">
                 <div class="adm-card-title">Top recipes</div>
+                <span class="adm-badge neutral">{{ rangeLabel() }}</span>
               </div>
               <div class="adm-table-wrap">
                 <table class="adm-table">
@@ -185,7 +185,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
                   </thead>
                   <tbody>
                     @if (stats()!.top_recipes.length === 0) {
-                      <tr><td colspan="7" class="adm-empty">No recipe data.</td></tr>
+                      <tr><td colspan="7" class="adm-empty">No recipe activity in this period</td></tr>
                     }
                     @for (r of stats()!.top_recipes; track r.recipe_id; let i = $index) {
                       <tr>
@@ -209,21 +209,26 @@ type ActiveTab = 'overview' | 'events' | 'retention';
             </div>
 
             <div class="adm-card" style="flex:1;">
-              <div class="adm-card-head"><div class="adm-card-title">Events by type</div></div>
+              <div class="adm-card-head">
+                <div class="adm-card-title">Events by type</div>
+                <span class="adm-badge neutral">{{ rangeLabel() }}</span>
+              </div>
               <div class="adm-card-pad">
                 <div style="display:flex; flex-direction:column; gap:12px;">
-                  @for (t of stats()!.by_type; track t.event_type) {
+                  @for (t of typesInRange(); track t.event_type) {
                     <div>
                       <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
                         <span class="type-name"><span class="swatch" [style.background]="eventColor(t.event_type)"></span>{{ label(t.event_type) }}</span>
-                        <span style="font-size:12.5px; font-weight:700; font-feature-settings:'tnum';">{{ fmtNum(t.total) }}</span>
+                        <span style="font-size:12.5px; font-weight:700; font-feature-settings:'tnum';">{{ fmtNum(t.in_range) }}</span>
                       </div>
                       <div style="height:6px; background:var(--canvas); border-radius:4px; overflow:hidden;">
-                        <div [style.width.%]="(t.total / maxByType()) * 100"
+                        <div [style.width.%]="(t.in_range / maxByType()) * 100"
                              [style.background]="eventColor(t.event_type)"
                              style="height:100%; border-radius:4px;"></div>
                       </div>
                     </div>
+                  } @empty {
+                    <div class="adm-empty">No events in this period</div>
                   }
                 </div>
               </div>
@@ -235,7 +240,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
             <div class="adm-card" style="margin-top:16px;">
               <div class="adm-card-head">
                 <div class="adm-card-title">Platform breakdown</div>
-                <span style="font-size:12px; color:var(--ink-400);">{{ platformBreakdown()!.total | number }} registered users</span>
+                <span style="font-size:12px; color:var(--ink-400);">{{ platformBreakdown()!.total | number }} registered users, all time</span>
               </div>
               <div class="adm-card-pad">
                 <div style="display:flex; flex-direction:column; gap:14px;">
@@ -278,6 +283,7 @@ type ActiveTab = 'overview' | 'events' | 'retention';
               </div>
             </div>
           }
+          </div>
         }
       }
 
@@ -420,11 +426,15 @@ type ActiveTab = 'overview' | 'events' | 'retention';
       .an-row > * { flex: none !important; width: 100%; }
     }
 
+    .reloading { opacity: .55; transition: opacity .15s; }
+
     /* Funnel bars */
     .funnel-rows { display: flex; flex-direction: column; gap: 12px; }
     .funnel-row { display: flex; flex-direction: column; gap: 4px; }
     .funnel-lbl { font-size: 12.5px; font-weight: 600; color: var(--ink-700); font-family: var(--font-admin); }
     .funnel-val { font-size: 13px; font-weight: 700; font-family: var(--font-admin); }
+    .funnel-pct { color: var(--ink-400); font-weight: 500; margin-left: 6px; }
+    .funnel-note { font-size: 11px; color: var(--ink-400); }
     .funnel-bar-wrap { height: 6px; background: var(--canvas); border-radius: 4px; overflow: hidden; }
     .funnel-bar { height: 100%; background: var(--yummy-green); border-radius: 4px; }
 
@@ -466,6 +476,13 @@ export class AnalyticsComponent implements OnInit {
   stats = signal<AnalyticsStats | null>(null);
   statsLoading = signal(false);
   statsError = signal(false);
+  statsRange = signal<StatsRange>(loadRange(STATS_RANGE_STORAGE_KEY));
+  private statsRequest = 0;
+
+  /** The range of the numbers on screen. While another range loads, the old numbers keep their old labels. */
+  private shownRange = computed(() => this.stats()?.range.key ?? this.statsRange());
+  rangeLabel = computed(() => RANGE_LABELS[this.shownRange()]);
+  chartSubtitle = computed(() => CHART_SUBTITLES[this.shownRange()]);
 
   events = signal<AnalyticsEvent[]>([]);
   nextCursor = signal<string | null>(null);
@@ -483,28 +500,33 @@ export class AnalyticsComponent implements OnInit {
   label = eventLabel;
   eventColor = eventColor;
 
+  /** Filter chips of the events log. `by_type` lists every type ever recorded, whatever the overview's range. */
   eventTypes = computed(() =>
     (this.stats()?.by_type ?? [])
       .map(e => e.event_type)
       .sort((a, b) => eventLabel(a).localeCompare(eventLabel(b))),
   );
 
-  maxByType = computed(() => {
-    const bt = this.stats()?.by_type ?? [];
-    return Math.max(...bt.map(t => t.total), 1);
-  });
+  typesInRange = computed(() =>
+    (this.stats()?.by_type ?? [])
+      .filter(t => t.in_range > 0)
+      .sort((a, b) => b.in_range - a.in_range),
+  );
+
+  maxByType = computed(() => Math.max(...this.typesInRange().map(t => t.in_range), 1));
 
   signupFunnel = computed(() => {
     const bt = this.stats()?.by_type ?? [];
-    const find = (t: string) => bt.find(e => e.event_type === t) ?? null;
-    const signup = find('signup_complete');
-    const verify = find('email_verify_complete');
-    const onboarding = find('onboarding_complete');
-    const total = signup?.total ?? 0;
+    const count = (type: string) => bt.find(e => e.event_type === type)?.in_range ?? 0;
+    const signups = count('signup_complete');
+    if (!signups) return null;
+    const step = (label: string, n: number) => ({ label, count: n, pct: (n / signups) * 100 });
     return {
-      signup,
-      verifyRate: total > 0 && verify ? (verify.total / total) * 100 : null,
-      onboardingRate: total > 0 && onboarding ? (onboarding.total / total) * 100 : null,
+      signups,
+      steps: [
+        step('Email verified', count('email_verify_complete')),
+        step('Onboarded', count('onboarding_complete')),
+      ],
     };
   });
 
@@ -543,12 +565,32 @@ export class AnalyticsComponent implements OnInit {
   }
 
   loadStats() {
+    const request = ++this.statsRequest;
     this.statsLoading.set(true);
     this.statsError.set(false);
-    this.api.getAnalyticsStats('30d').subscribe({
-      next: (res) => { this.stats.set(res); this.statsLoading.set(false); },
-      error: () => { this.statsError.set(true); this.statsLoading.set(false); },
+    this.api.getAnalyticsStats(this.statsRange()).subscribe({
+      next: (res) => {
+        if (request !== this.statsRequest) return;
+        this.stats.set(res);
+        this.statsLoading.set(false);
+      },
+      error: () => {
+        if (request !== this.statsRequest) return;
+        this.statsError.set(true);
+        this.statsLoading.set(false);
+      },
     });
+  }
+
+  setStatsRange(range: StatsRange) {
+    this.statsRange.set(range);
+    saveRange(STATS_RANGE_STORAGE_KEY, range);
+    this.loadStats();
+  }
+
+  /** "Last 7 days · 1.2K all time", or just "All time" when that is the range. */
+  statFoot(allTime: number): string {
+    return this.shownRange() === 'all' ? this.rangeLabel() : `${this.rangeLabel()} · ${fmtNum(allTime)} all time`;
   }
 
   loadEvents(append = false) {

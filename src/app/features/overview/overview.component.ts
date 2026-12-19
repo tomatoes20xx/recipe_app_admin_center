@@ -6,18 +6,10 @@ import { ApiService } from '../../core/api.service';
 import { AnalyticsStats, ModCounts, ModItem, StatsRange } from '../../core/models';
 import { eventColor, eventLabel, fmtNum } from '../../core/events';
 import { ActivityChartComponent } from '../../shared/activity-chart.component';
-import { RangePickerComponent, RANGE_LABELS, loadRange, saveRange } from '../../shared/range-picker.component';
+import { CHART_SUBTITLES, RangePickerComponent, RANGE_LABELS, loadRange, saveRange } from '../../shared/range-picker.component';
 import { modItemTitle } from '../moderation/moderation-text';
 
 const RANGE_STORAGE_KEY = 'admin_overview_range';
-
-const CHART_SUBTITLES: Record<StatsRange, string> = {
-  today: 'Events per hour, today',
-  '7d': 'Events per day, last 7 days',
-  '30d': 'Events per day, last 30 days',
-  '90d': 'Events per week, last 90 days',
-  all: 'Events per month, all time',
-};
 
 // Signup steps have their own funnel card, so they're left out of "Events by type".
 const FUNNEL_EVENTS = ['signup_complete', 'email_verify_complete', 'onboarding_complete'];
